@@ -1,0 +1,123 @@
+namespace blood_daemon
+
+// Only fixed-width SHA256d block IDs. This is not PoW verification.
+priv fn display(bytes: [u8]) -> str {
+    let reversed = [0u8; 32]
+    for i in 0..32 { reversed[i] = bytes[31 - i] }
+    std.enc.hex_32(reversed)
+}
+
+priv fn inspect(raw: str) -> Option<(str, str)> {
+    if raw.len() != 160 || !std.enc.is_lower_hex(raw) { return .None }
+    let data = try { std.enc.hex_decode_vec(raw)? } catch {
+        std.Malformed { .. } => return .None
+    }
+    let digest = std.crypto.sha256(std.crypto.sha256(data))
+    .Some((display(digest), display(data[4..36])))
+}
+
+priv fn height(value: str) -> Option<u64> {
+    if value.len() == 0 || value.len() > 10 { return .None }
+    let h = try { std.num.parse_u64(value)? } catch {
+        std.Malformed { .. } => return .None,
+        std.Overflow { .. } => return .None
+    }
+    if "$h" != value || h > 2147483647 { return .None }
+    .Some(h)
+}
+
+priv struct Session {
+    network: Option<Profile> = .None,
+    ids: Vec<str> = Vec.new()
+}
+
+priv fn tip(s: Session) -> str {
+    let last = s.ids.len() - 1
+    "OBSERVED $last ${s.ids[last]}"
+}
+
+priv fn request(mut s: Session, line: str) -> str {
+    let args = line.split(" ")
+    if args.len() == 0 { return "ERR syntax" }
+    if args[0] == "open" && args.len() == 3 {
+        if s.network is .Some(_) { return "ERR bound" }
+        let .Some(p) = profile(args[1]) else { return "ERR profile" }
+        let .Some((id, _)) = inspect(args[2]) else { return "ERR header" }
+        if id != genesis(p) { return "ERR genesis" }
+        s.ids.push(move id)
+        s.network = .Some(p)
+        return tip(s)
+    }
+    let .Some(p) = s.network else { return "ERR unbound" }
+    if args[0] == "tip" && args.len() == 1 { return tip(s) }
+    if args[0] == "subsidy" && args.len() == 2 {
+        let .Some(h) = height(args[1]) else { return "ERR height" }
+        let .Some(n) = subsidy(p, h) else { return "ERR range" }
+        return "BASE $n"
+    }
+    let count = s.ids.len()
+    if args[0] == "append" && args.len() == 4 {
+        if count >= 65536 { return "ERR capacity" }
+        if height(args[1]) != .Some(count) { return "ERR height" }
+        let .Some((id, parent)) = inspect(args[3]) else { return "ERR header" }
+        if id != args[2] { return "ERR hash" }
+        if parent != s.ids[count - 1] { return "ERR parent" }
+        s.ids.push(move id)
+        return tip(s)
+    }
+    if args[0] == "pop" && args.len() == 2 {
+        if count == 1 { return "ERR genesis" }
+        if args[1] != s.ids[count - 1] { return "ERR stale" }
+        s.ids.truncate(count - 1)
+        return tip(s)
+    }
+    "ERR syntax"
+}
+
+priv fn dispatch(mut s: Session, line: std.bytes.Bytes) -> str {
+    for b in line.view_of() {
+        if b < 32 || b > 126 { return "ERR syntax" }
+    }
+    let text = try { line.to_str()? } catch { std.Malformed { .. } => return "ERR syntax" }
+    request(mut s, text)
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let session = Session {}
+    let chunk = std.bytes.Bytes.new()
+    let line = std.bytes.Bytes.new()
+    let oversized = false
+    while std.sys.Stdio.read_in_max(mut chunk, 4096)? > 0 {
+        for b in chunk.view_of() {
+            if b == 10 {
+                let reply = if oversized { "ERR size" } else { dispatch(mut session, line) }
+                std.sys.Stdio.write_out("$reply\n")?
+                line.clear()
+                oversized = false
+            } else if line.len() < 256 {
+                line.push_byte(b)
+            } else {
+                oversized = true
+            }
+        }
+        chunk.clear()
+    }
+    if line.len() != 0 || oversized { std.sys.Stdio.write_out("ERR truncated\n")? }
+}
+
+test "decimal heights are canonical nonnegative signed 32-bit values" {
+    assert height("0") == .Some(0)
+    assert height("2147483647") == .Some(2147483647)
+    assert height("2147483648") is .None
+    assert height("+1") is .None
+    assert height("-1") is .None
+    assert height("01") is .None
+}
+
+test "no default network or dynamic imports" {
+    let s = Session {}
+    assert request(mut s, "tip") == "ERR unbound"
+    assert request(mut s, "open ../other 00") == "ERR profile"
+    assert request(mut s, "open bitcoin-main 00") == "ERR header"
+    assert request(mut s, "tip") == "ERR unbound"
+}

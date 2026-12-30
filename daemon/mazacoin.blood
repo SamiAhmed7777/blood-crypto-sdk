@@ -1,0 +1,36 @@
+namespace blood_daemon.mazacoin
+
+pub const MAIN: str = "00000c7c73d8ce604178dae13f0fc6ec0be3275614366d44b1b4b5c6e238c60c"
+pub const REGTEST: str = "57939ce0a96bf42965fee5956528a456d0edfb879b8bd699bcbb4786d27b979d"
+
+/// Mirror GetBlockSubsidy on the defined range of the pinned C++ function.
+/// Do not guess the result of a C++ shift by 64 or more.
+pub fn base_subsidy(height: u64, regtest: bool) -> Option<u64> {
+    let start: u64 = if regtest { 10 } else { 100000 }
+    let period: u64 = if regtest { 150 } else { 950000 }
+    if height < start { return .Some(500000000000) }
+    let halvings = (height - start) / period
+    if halvings >= 64 { return .None }
+    let amount = 100000000000u64 >> halvings
+    .Some(if amount < 100000000 { 100000000 } else { amount })
+}
+
+test "MazaCoin mainnet transitions and floor" {
+    assert base_subsidy(99999, false) == .Some(500000000000)
+    assert base_subsidy(100000, false) == .Some(100000000000)
+    assert base_subsidy(1049999, false) == .Some(100000000000)
+    assert base_subsidy(1050000, false) == .Some(50000000000)
+    assert base_subsidy(1999999, false) == .Some(50000000000)
+    assert base_subsidy(2000000, false) == .Some(25000000000)
+    assert base_subsidy(9600000, false) == .Some(100000000)
+    assert base_subsidy(60900000, false) is .None
+}
+
+test "regtest uses separate parameters" {
+    assert base_subsidy(9, true) == .Some(500000000000)
+    assert base_subsidy(10, true) == .Some(100000000000)
+    assert base_subsidy(159, true) == .Some(100000000000)
+    assert base_subsidy(160, true) == .Some(50000000000)
+    assert base_subsidy(1510, true) == .Some(100000000)
+    assert base_subsidy(9610, true) is .None
+}
