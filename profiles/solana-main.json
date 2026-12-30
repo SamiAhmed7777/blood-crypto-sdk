@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "solana-main",
+  "name": "Solana",
+  "ticker": "SOL",
+  "network": "main",
+  "protocol": "solana-rpc",
+  "genesis": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+  "checkpoint": "",
+  "decimals": 9,
+  "status": "candidate",
+  "brand": null
+}

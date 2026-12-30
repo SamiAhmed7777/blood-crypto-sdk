@@ -30,3 +30,9 @@ No false official endorsement or reproduction of a coin logo is implied.
 
 Run reference tests offline: python3 -m unittest discover -s tests -v
 Native Blood compiler and isolated daemon checks remain required.
+
+EVM profiles additionally require an integer chain_id together with full
+genesis hash. Solana profiles use the complete Base58 32-byte genesis hash,
+not shortened CAIP identifiers. Both require their protocol-specific adapter
+and real fixture interoperability before approval. Lightning uses a separate
+opt-in payment layer rather than a token profile.

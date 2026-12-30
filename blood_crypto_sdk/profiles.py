@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import json, re, struct
-from .core import Evidence, ExplorerError, RegistryEntry, hash256
+from .core import Evidence, ExplorerError, RegistryEntry, valid_evidence
 
 def fail(message):
     raise ExplorerError(400, message)
@@ -36,14 +36,16 @@ def load_profile(path, root):
             result[k]=v
         return result
     data = json.loads(p.read_text(), object_pairs_hook=unique)
-    exact(data, ["schema","id","name","ticker","network","protocol","genesis",
-                 "checkpoint","decimals","status","brand"])
+    fields = ["schema","id","name","ticker","network","protocol","genesis",
+              "checkpoint","decimals","status","brand"]
+    if isinstance(data,dict) and data.get("protocol")=="evm-rpc": fields.append("chain_id")
+    exact(data, fields)
     if type(data["schema"]) is not int or data["schema"] != 1: fail("unknown schema")
     if not match(data["id"], r"[a-z][a-z0-9-]{1,47}") or p.stem != data["id"]: fail("invalid id")
     if not match(data["ticker"],r"[A-Z0-9]{2,12}"): fail("invalid ticker")
     if not isinstance(data["name"],str) or not 1 <= len(data["name"]) <= 60 or not data["name"].isprintable(): fail("invalid name")
-    if not match(data["network"],r"[a-z0-9_-]{1,32}") or data["protocol"] != "utxo-rpc": fail("unsupported network/protocol")
-    if not hash256(data["genesis"]) or (data["checkpoint"] != "" and not hash256(data["checkpoint"])): fail("invalid chain identity")
+    evidence=Evidence(data["genesis"],data["network"],data["protocol"],data["checkpoint"],data.get("chain_id"))
+    if not valid_evidence(evidence): fail("invalid chain identity or unsupported protocol")
     if type(data["decimals"]) is not int or not 0 <= data["decimals"] <= 18: fail("invalid decimals")
     if data["status"] not in ("candidate","approved"): fail("invalid review status")
     brand=data["brand"]
@@ -62,7 +64,7 @@ def load_profile(path, root):
         w,h=struct.unpack(">II",raw[16:24])
         if not 1<=w<=512 or not 1<=h<=512: fail("invalid logo size")
         # Native renderer must also fully decode/re-encode and validate PNG.
-    return CoinProfile(data["id"],data["name"],data["ticker"],Evidence(data["genesis"],data["network"],data["protocol"],data["checkpoint"]),data["decimals"],data["status"],brand)
+    return CoinProfile(data["id"],data["name"],data["ticker"],evidence,data["decimals"],data["status"],brand)
 
 def approved_entries(profiles):
     seen=set(); ids=set(); result=[]

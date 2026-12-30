@@ -44,5 +44,5 @@ class Profiles(unittest.TestCase):
     def test_btc_ltc_candidates(self):
         root=Path(__file__).resolve().parents[1]/"profiles"
         profiles=[load_profile(p,root) for p in root.glob("*.json")]
-        self.assertEqual({p.ticker for p in profiles},{"BTC","LTC"})
+        self.assertEqual({p.ticker for p in profiles},{"BTC","LTC","DOGE","ETH","SOL","MAZA"})
         self.assertFalse(approved_entries(profiles))

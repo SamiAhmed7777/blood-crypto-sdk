@@ -22,3 +22,8 @@ source; see previous starter archive. This is an experimental repository; Python
 - [blood-evm](https://github.com/SamiAhmed7777/blood-evm)
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the reviewed coin profile and brand-kit PR process.
+
+See [NETWORKS.md](NETWORKS.md) for the expanded protocol families, source-backed
+candidate manifests, Lightning layer, and MazaCoin-before-Triangles acceptance
+priority. Solana and Lightning currently have executable read-only Python
+reference contracts; native Blood and live daemon acceptance remain pending.

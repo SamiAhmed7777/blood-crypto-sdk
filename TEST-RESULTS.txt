@@ -1,3 +1,19 @@
+test_all_founding_candidates (test_network_families.Families.test_all_founding_candidates) ... ok
+test_cln (test_network_families.Families.test_cln) ... ok
+test_evm_chainid_disambiguates_genesis (test_network_families.Families.test_evm_chainid_disambiguates_genesis) ... ok
+test_evm_chainid_not_optional (test_network_families.Families.test_evm_chainid_not_optional) ... ok
+test_lightning_chain_mismatch (test_network_families.Families.test_lightning_chain_mismatch) ... ok
+test_lightning_read_only (test_network_families.Families.test_lightning_read_only) ... ok
+test_lightning_requires_opt_in (test_network_families.Families.test_lightning_requires_opt_in) ... ok
+test_lightning_unsynced (test_network_families.Families.test_lightning_unsynced) ... ok
+test_maza_networks_distinct (test_network_families.Families.test_maza_networks_distinct) ... ok
+test_solana_exact_balance (test_network_families.Families.test_solana_exact_balance) ... ok
+test_solana_full_genesis (test_network_families.Families.test_solana_full_genesis) ... ok
+test_solana_no_send (test_network_families.Families.test_solana_no_send) ... ok
+test_solana_payload_finalized (test_network_families.Families.test_solana_payload_finalized) ... ok
+test_solana_rpc_failure_not_zero (test_network_families.Families.test_solana_rpc_failure_not_zero) ... ok
+test_solana_truncated_genesis_rejected (test_network_families.Families.test_solana_truncated_genesis_rejected) ... ok
+test_unknown_solana (test_network_families.Families.test_unknown_solana) ... ok
 test_approved_requires_brand (test_profiles.Profiles.test_approved_requires_brand) ... ok
 test_bad_genesis_rejected (test_profiles.Profiles.test_bad_genesis_rejected) ... ok
 test_brand_profile (test_profiles.Profiles.test_brand_profile) ... ok
@@ -8,8 +24,14 @@ test_duplicate_profile_rejected (test_profiles.Profiles.test_duplicate_profile_r
 test_extra_field_rejected (test_profiles.Profiles.test_extra_field_rejected) ... ok
 test_no_rights_rejected (test_profiles.Profiles.test_no_rights_rejected) ... ok
 test_remote_asset_rejected (test_profiles.Profiles.test_remote_asset_rejected) ... ok
+test_evm_probe (test_rpc.RPC.test_evm_probe) ... ok
+test_invalid_utxo_does_not_fallback (test_rpc.RPC.test_invalid_utxo_does_not_fallback) ... ok
+test_no_mutations (test_rpc.RPC.test_no_mutations) ... ok
+test_nonloopback_rejected (test_rpc.RPC.test_nonloopback_rejected) ... ok
+test_solana_probe (test_rpc.RPC.test_solana_probe) ... ok
+test_utxo_probe (test_rpc.RPC.test_utxo_probe) ... ok
 
 ----------------------------------------------------------------------
-Ran 10 tests in 0.007s
+Ran 32 tests in 3.071s
 
 OK

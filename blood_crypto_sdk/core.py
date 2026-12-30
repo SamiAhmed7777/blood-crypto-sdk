@@ -32,6 +32,7 @@ class Evidence:
     network: str
     protocol: str
     checkpoint: str = ""
+    chain_id: int | None = None
 
 @dataclass(frozen=True)
 class RegistryEntry:
@@ -44,21 +45,53 @@ class Detection:
     state: str
     evidence: Evidence
 
+BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+def base58_bytes(value, length):
+    if not isinstance(value, str) or not 1 <= len(value) <= length * 2:
+        raise ValueError("invalid Base58 length")
+    n = 0
+    for ch in value:
+        if ch not in BASE58:
+            raise ValueError("invalid Base58 alphabet")
+        n = n * 58 + BASE58.index(ch)
+    zeroes = len(value) - len(value.lstrip("1"))
+    raw = b"\0" * zeroes + n.to_bytes((n.bit_length()+7)//8, "big")
+    if len(raw) != length:
+        raise ValueError("invalid decoded length")
+    return raw
+
+def valid_evidence(e):
+    if not isinstance(e, Evidence) or not isinstance(e.network,str) or not re.fullmatch(r"[a-z0-9_-]{1,32}",e.network):
+        return False
+    if e.protocol == "solana-rpc":
+        try: base58_bytes(e.genesis,32)
+        except ValueError: return False
+        return e.checkpoint == "" and e.chain_id is None
+    if e.protocol == "evm-rpc":
+        return (hash256(e.genesis) and type(e.chain_id) is int
+                and 0 < e.chain_id < 2**256
+                and (e.checkpoint == "" or hash256(e.checkpoint)))
+    if e.protocol == "utxo-rpc":
+        return (hash256(e.genesis) and e.chain_id is None
+                and (e.checkpoint == "" or hash256(e.checkpoint)))
+    return False
+
+def classify(observed, registry):
+    if not isinstance(observed,Evidence) or observed.protocol not in ("utxo-rpc","evm-rpc","solana-rpc"):
+        raise ExplorerError(501, "RPC dialect not supported")
+    if not valid_evidence(observed):
+        raise ExplorerError(503, "invalid daemon discovery response")
+    options = [p for p in registry if p.evidence == observed]
+    if len(options) == 1:
+        return Detection(options[0].coin,"recognized",observed)
+    if len(options) > 1:
+        return Detection("Unknown blockchain","ambiguous",observed)
+    return Detection("Unknown blockchain","generic",observed)
+
 def detect(backend, registry):
     try:
         observed = backend.discovery()
     except OSError as e:
         raise ExplorerError(503, "unable to discover daemon") from e
-    if (not isinstance(observed, Evidence) or not hash256(observed.genesis)
-        or not re.fullmatch(r"[a-z0-9_-]{1,32}", observed.network)
-        or (observed.checkpoint and not hash256(observed.checkpoint))):
-        raise ExplorerError(503, "invalid daemon discovery response")
-    if observed.protocol != "utxo-rpc":
-        raise ExplorerError(501, "RPC dialect not supported")
-    # Compare exact evidence: do not degrade to shared-genesis matching.
-    choices = {p.coin for p in registry if p.evidence == observed}
-    if len(choices) == 1:
-        return Detection(next(iter(choices)), "recognized", observed)
-    if len(choices) > 1:
-        return Detection("Unknown blockchain", "ambiguous", observed)
-    return Detection("Unknown blockchain", "generic", observed)
+    return classify(observed,registry)

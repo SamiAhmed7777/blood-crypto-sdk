@@ -78,3 +78,45 @@ test "isolated regtest profiles" {
     assert b.p2pkh == l.p2pkh
     assert b.wif == l.wif
 }
+
+/// Empty witness HRP means no enabled native SegWit profile; never infer support.
+pub fn dogecoin_main() -> AddressProfile {
+    AddressProfile {
+        ticker: "DOGE", network: "main",
+        p2pkh: 30, p2sh: 22, legacy_p2sh: .None,
+        wif: 158, witness_hrp: ""
+    }
+}
+
+pub fn mazacoin_main() -> AddressProfile {
+    AddressProfile {
+        ticker: "MAZA", network: "main",
+        p2pkh: 50, p2sh: 9, legacy_p2sh: .None,
+        wif: 224, witness_hrp: "maza"
+    }
+}
+
+pub fn mazacoin_regtest() -> AddressProfile {
+    AddressProfile {
+        ticker: "MAZA", network: "regtest",
+        p2pkh: 140, p2sh: 19, legacy_p2sh: .None,
+        wif: 239, witness_hrp: "rmaza"
+    }
+}
+
+test "Dogecoin and MazaCoin address metadata" {
+    let d = dogecoin_main()
+    let m = mazacoin_main()
+    let r = mazacoin_regtest()
+    assert d.p2pkh == 30
+    assert d.p2sh == 22
+    assert d.wif == 158
+    assert d.witness_hrp == ""
+    assert m.p2pkh == 50
+    assert m.p2sh == 9
+    assert m.wif == 224
+    assert m.witness_hrp == "maza"
+    assert r.p2pkh == 140
+    assert r.p2sh == 19
+    assert r.witness_hrp == "rmaza"
+}

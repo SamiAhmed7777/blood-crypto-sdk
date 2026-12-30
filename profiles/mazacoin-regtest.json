@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "mazacoin-regtest",
+  "name": "MazaCoin",
+  "ticker": "MAZA",
+  "network": "regtest",
+  "protocol": "utxo-rpc",
+  "genesis": "57939ce0a96bf42965fee5956528a456d0edfb879b8bd699bcbb4786d27b979d",
+  "checkpoint": "",
+  "decimals": 8,
+  "status": "candidate",
+  "brand": null
+}
