@@ -32,6 +32,22 @@ https://github.com/litecoin-project/litecoin/blob/master/src/chainparams.cpp
 Brand assets have not been submitted here and these are candidates only.
 No false official endorsement or reproduction of a coin logo is implied.
 
+Alternatively, generate the candidate manifest and local canonical logo using
+this offline command (replace every example value with independently verified
+chain parameters and authorized branding):
+
+    python3 -m blood_crypto_sdk.new_profile --id example-main --name Example \
+        --ticker EX --protocol utxo-rpc --network main \
+        --genesis <64-hex-genesis> --decimals 8 --logo ./example.png \
+        --primary '#123456' --accent '#abcdef' --rights 'asset license statement'
+
+For EVM add `--chain-id`; for Solana supply the full Base58 genesis. Omit
+all four brand arguments to create an unbranded candidate skeleton only.
+The command never overwrites an existing profile or logo, approves a coin,
+contacts a node, or enables wallet operations. It rejects duplicate chain
+identity and invalid manifests. Include chain source and compatibility tests
+in the PR as before.
+
 Run the offline contributor check before opening a PR:
 
     python3 -m blood_crypto_sdk.check_profiles profiles
