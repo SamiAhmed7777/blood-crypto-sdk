@@ -2,13 +2,13 @@ namespace blood_crypto_sdk.networks
 
 /// Address metadata only. This is not a consensus or node identity check.
 pub struct AddressProfile {
-    ticker: str,
-    network: str,
-    p2pkh: u64,
-    p2sh: u64,
-    legacy_p2sh: Option<u64>,
-    wif: u64,
-    witness_hrp: str
+    pub ticker: str,
+    pub network: str,
+    pub p2pkh: u64,
+    pub p2sh: u64,
+    pub legacy_p2sh: Option<u64>,
+    pub wif: u64,
+    pub witness_hrp: str
 }
 
 pub fn bitcoin_main() -> AddressProfile {

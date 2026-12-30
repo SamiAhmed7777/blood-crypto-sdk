@@ -1,0 +1,184 @@
+namespace blood_crypto_sdk.discovery
+
+@derive(std.Json)
+pub struct Manifest {
+    pub schema: u64,
+    pub id: str,
+    pub name: str,
+    pub ticker: str,
+    pub protocol: str,
+    pub network: str,
+    pub genesis: str,
+    pub checkpoint: str,
+    pub chain_id: Option<u64>,
+    pub decimals: u64,
+    pub status: str,
+}
+
+pub struct Evidence {
+    pub protocol: str,
+    pub network: str,
+    pub genesis: str,
+    pub checkpoint: str,
+    pub chain_id: Option<u64>,
+}
+
+pub enum Detection {
+    Candidate(str),
+    Generic,
+    Ambiguous,
+}
+
+// Identity detection alone never grants permission to activate a wallet.
+// Candidate metadata must come from reviewed manifests, not the daemon itself.
+pub fn parse_manifest(json: str) -> Manifest fails { std.json.Bad } {
+    std.json.decode<Manifest>(json)?
+}
+
+pub fn classify(observed: Evidence, manifests: [Manifest]) -> Detection {
+    let found: Option<str> = .None
+    if observed.genesis.is_empty() || observed.network.is_empty() {
+        return .Generic
+    }
+    if observed.protocol != "utxo-rpc" && observed.protocol != "evm-rpc" && observed.protocol != "solana-rpc" {
+        return .Generic
+    }
+    if observed.protocol == "evm-rpc" {
+        if observed.chain_id.is_none() || observed.chain_id == .Some(0) { return .Generic }
+    } else {
+        if observed.chain_id.is_some() { return .Generic }
+    }
+    for p in manifests {
+        if p.schema != 1 || p.id.is_empty() || p.status != "candidate" { continue }
+        if p.protocol == observed.protocol && p.network == observed.network && p.genesis == observed.genesis && p.checkpoint == observed.checkpoint && p.chain_id == observed.chain_id {
+            if found.is_some() { return .Ambiguous }
+            found = .Some(p.id.clone())
+        }
+    }
+    match move found {
+        .Some(id) => .Candidate(move id),
+        .None => .Generic,
+    }
+}
+
+priv fn maza() -> Manifest {
+    Manifest {
+        schema: 1, id: "mazacoin-main", name: "MazaCoin", ticker: "MAZA",
+        protocol: "utxo-rpc", network: "main", genesis: "00000c7c73d8ce604178dae13f0fc6ec0be3275614366d44b1b4b5c6e238c60c",
+        checkpoint: "", chain_id: .None, decimals: 8, status: "candidate"
+    }
+}
+priv fn evidence() -> Evidence {
+    let p = maza()
+    Evidence { protocol: p.protocol.clone(), network: p.network.clone(), genesis: p.genesis.clone(), checkpoint: p.checkpoint.clone(), chain_id: .None }
+}
+
+test "Maza main candidate exact match" {
+    let d = classify(evidence(), [maza()])
+    match d {
+        .Candidate(id) => { assert id == "mazacoin-main" },
+        _ => { assert false },
+    }
+}
+test "same genesis different network or checkpoint fails closed" {
+    let e = evidence()
+    e.network = "regtest"
+    assert classify(e, [maza()]) is .Generic
+    e.network = "main"
+    e.checkpoint = "unverified"
+    assert classify(e, [maza()]) is .Generic
+}
+test "ambiguous identity is not a candidate" {
+    let other = maza()
+    other.id = "another-coin"
+    assert classify(evidence(), [maza(), move other]) is .Ambiguous
+}
+test "unsupported protocol cannot match" {
+    let p = maza()
+    p.protocol = "unknown"
+    let e = evidence()
+    e.protocol = "unknown"
+    assert classify(e, [move p]) is .Generic
+}
+test "EVM chain id required and matched" {
+    let p = maza()
+    p.protocol = "evm-rpc"
+    p.chain_id = .Some(1)
+    let e = evidence()
+    e.protocol = "evm-rpc"
+    assert classify(e, [p.clone()]) is .Generic
+    e.chain_id = .Some(137)
+    assert classify(e, [p.clone()]) is .Generic
+    e.chain_id = .Some(1)
+    assert classify(e, [move p]) is .Candidate(_)
+}
+
+test "manifest identity bitcoin-main" {
+    let p = parse_manifest("{\"schema\":1,\"id\":\"bitcoin-main\",\"name\":\"Bitcoin\",\"ticker\":\"BTC\",\"network\":\"main\",\"protocol\":\"utxo-rpc\",\"genesis\":\"000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f\",\"checkpoint\":\"\",\"decimals\":8,\"status\":\"candidate\",\"brand\":null}")?
+    let e = Evidence { protocol: p.protocol.clone(), network: p.network.clone(), genesis: p.genesis.clone(), checkpoint: p.checkpoint.clone(), chain_id: p.chain_id }
+    let result = classify(e, [move p])
+    match result {
+        .Candidate(id) => { assert id == "bitcoin-main" },
+        _ => { assert false },
+    }
+}
+
+test "manifest identity dogecoin-main" {
+    let p = parse_manifest("{\"schema\":1,\"id\":\"dogecoin-main\",\"name\":\"Dogecoin\",\"ticker\":\"DOGE\",\"network\":\"main\",\"protocol\":\"utxo-rpc\",\"genesis\":\"1a91e3dace36e2be3bf030a65679fe821aa1d6ef92e7c9902eb318182c355691\",\"checkpoint\":\"\",\"decimals\":8,\"status\":\"candidate\",\"brand\":null}")?
+    let e = Evidence { protocol: p.protocol.clone(), network: p.network.clone(), genesis: p.genesis.clone(), checkpoint: p.checkpoint.clone(), chain_id: p.chain_id }
+    let result = classify(e, [move p])
+    match result {
+        .Candidate(id) => { assert id == "dogecoin-main" },
+        _ => { assert false },
+    }
+}
+
+test "manifest identity ethereum-main" {
+    let p = parse_manifest("{\"schema\":1,\"id\":\"ethereum-main\",\"name\":\"Ethereum\",\"ticker\":\"ETH\",\"network\":\"main\",\"protocol\":\"evm-rpc\",\"genesis\":\"d4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3\",\"checkpoint\":\"\",\"decimals\":18,\"status\":\"candidate\",\"brand\":null,\"chain_id\":1}")?
+    let e = Evidence { protocol: p.protocol.clone(), network: p.network.clone(), genesis: p.genesis.clone(), checkpoint: p.checkpoint.clone(), chain_id: p.chain_id }
+    let result = classify(e, [move p])
+    match result {
+        .Candidate(id) => { assert id == "ethereum-main" },
+        _ => { assert false },
+    }
+}
+
+test "manifest identity litecoin-main" {
+    let p = parse_manifest("{\"schema\":1,\"id\":\"litecoin-main\",\"name\":\"Litecoin\",\"ticker\":\"LTC\",\"network\":\"main\",\"protocol\":\"utxo-rpc\",\"genesis\":\"12a765e31ffd4059bada1e25190f6e98c99d9714d334efa41a195a7e7e04bfe2\",\"checkpoint\":\"\",\"decimals\":8,\"status\":\"candidate\",\"brand\":null}")?
+    let e = Evidence { protocol: p.protocol.clone(), network: p.network.clone(), genesis: p.genesis.clone(), checkpoint: p.checkpoint.clone(), chain_id: p.chain_id }
+    let result = classify(e, [move p])
+    match result {
+        .Candidate(id) => { assert id == "litecoin-main" },
+        _ => { assert false },
+    }
+}
+
+test "manifest identity mazacoin-main" {
+    let p = parse_manifest("{\"schema\":1,\"id\":\"mazacoin-main\",\"name\":\"MazaCoin\",\"ticker\":\"MAZA\",\"network\":\"main\",\"protocol\":\"utxo-rpc\",\"genesis\":\"00000c7c73d8ce604178dae13f0fc6ec0be3275614366d44b1b4b5c6e238c60c\",\"checkpoint\":\"\",\"decimals\":8,\"status\":\"candidate\",\"brand\":null}")?
+    let e = Evidence { protocol: p.protocol.clone(), network: p.network.clone(), genesis: p.genesis.clone(), checkpoint: p.checkpoint.clone(), chain_id: p.chain_id }
+    let result = classify(e, [move p])
+    match result {
+        .Candidate(id) => { assert id == "mazacoin-main" },
+        _ => { assert false },
+    }
+}
+
+test "manifest identity mazacoin-regtest" {
+    let p = parse_manifest("{\"schema\":1,\"id\":\"mazacoin-regtest\",\"name\":\"MazaCoin\",\"ticker\":\"MAZA\",\"network\":\"regtest\",\"protocol\":\"utxo-rpc\",\"genesis\":\"57939ce0a96bf42965fee5956528a456d0edfb879b8bd699bcbb4786d27b979d\",\"checkpoint\":\"\",\"decimals\":8,\"status\":\"candidate\",\"brand\":null}")?
+    let e = Evidence { protocol: p.protocol.clone(), network: p.network.clone(), genesis: p.genesis.clone(), checkpoint: p.checkpoint.clone(), chain_id: p.chain_id }
+    let result = classify(e, [move p])
+    match result {
+        .Candidate(id) => { assert id == "mazacoin-regtest" },
+        _ => { assert false },
+    }
+}
+
+test "manifest identity solana-main" {
+    let p = parse_manifest("{\"schema\":1,\"id\":\"solana-main\",\"name\":\"Solana\",\"ticker\":\"SOL\",\"network\":\"main\",\"protocol\":\"solana-rpc\",\"genesis\":\"5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d\",\"checkpoint\":\"\",\"decimals\":9,\"status\":\"candidate\",\"brand\":null}")?
+    let e = Evidence { protocol: p.protocol.clone(), network: p.network.clone(), genesis: p.genesis.clone(), checkpoint: p.checkpoint.clone(), chain_id: p.chain_id }
+    let result = classify(e, [move p])
+    match result {
+        .Candidate(id) => { assert id == "solana-main" },
+        _ => { assert false },
+    }
+}
