@@ -1,8 +1,11 @@
 import contextlib
 import io
 import json
+import subprocess
+import sys
 import struct
 import tempfile
+import time
 import unittest
 import zlib
 from pathlib import Path
@@ -62,7 +65,7 @@ class NewProfile(unittest.TestCase):
     def test_invalid_fields_leave_no_manifest(self):
         for kwargs in (dict(profile_id="../escape"),dict(decimals=True),dict(genesis="bad"),dict(ticker="ex")):
             with self.assertRaises(ExplorerError): self.create(**kwargs)
-        self.assertEqual(list(self.root.iterdir()),[])
+        self.assertFalse([p for p in self.root.iterdir() if p.name != ".candidate.lock"])
     def test_partial_brand_or_invalid_image(self):
         with self.assertRaises(ExplorerError): self.create(logo=self.logo)
         self.logo.write_bytes(b"invalid")
@@ -90,6 +93,106 @@ class NewProfile(unittest.TestCase):
         with patch("blood_crypto_sdk.new_profile._publish",side_effect=interrupted),self.assertRaises(KeyboardInterrupt):
             self.create(**self.brand)
         self.assertEqual(load_profile(self.root/"example-main.json",self.root).status,"candidate")
+    def test_interrupt_after_logo_link_rolls_back_owned_logo(self):
+        def interrupted(src,target):
+            _publish(src,target)
+            if target.suffix==".png":
+                raise KeyboardInterrupt()
+        with patch("blood_crypto_sdk.new_profile._publish",side_effect=interrupted),self.assertRaises(KeyboardInterrupt):
+            self.create(**self.brand)
+        self.assertFalse((self.root/"brand/example-main.png").exists())
+        self.assertFalse((self.root/"example-main.json").exists())
+        self.assertTrue(self.create(**self.brand).is_file())
+    def test_symlink_lock_refused(self):
+        outside=Path(self.tmp.name)/"unrelated"; outside.write_text("preserve")
+        try:
+            (self.root/".candidate.lock").symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink not supported in this test environment")
+        with self.assertRaises(ExplorerError): self.create()
+        self.assertEqual(outside.read_text(),"preserve")
+    def test_process_death_after_logo_recovers_exact_input(self):
+        script = """
+import json, os, sys
+from pathlib import Path
+from unittest.mock import patch
+from blood_crypto_sdk.new_profile import create_candidate, _publish
+def die(src, target):
+    _publish(src, target)
+    if target.suffix == '.png':
+        os._exit(73)
+with patch('blood_crypto_sdk.new_profile._publish', side_effect=die):
+    create_candidate(Path(sys.argv[1]), **json.loads(sys.argv[2]))
+"""
+        opts = {**self.options, **self.brand, "logo": str(self.logo)}
+        result = subprocess.run([sys.executable,"-c",script,str(self.root),json.dumps(opts)], timeout=15)
+        self.assertEqual(result.returncode,73)
+        asset = self.root/"brand/example-main.png"
+        self.assertEqual(asset.read_bytes(),canonical_logo(self.logo.read_bytes()))
+        self.assertFalse((self.root/"example-main.json").exists())
+        self.assertEqual(len(list(self.root.glob(".candidate-*"))),1)
+        # Neither an altered manifest nor an unbranded retry may claim this asset.
+        with self.assertRaises(ExplorerError): self.create(**self.brand,name="Different")
+        with self.assertRaises(ExplorerError): self.create()
+        self.assertEqual(load_profile(self.create(**self.brand),self.root).status,"candidate")
+        self.assertFalse(list(self.root.glob(".candidate-*")))
+        self.assertEqual(asset.read_bytes(),canonical_logo(self.logo.read_bytes()))
+    def test_matching_unproven_asset_still_rejected(self):
+        d=self.root/"brand"; d.mkdir()
+        asset=d/"example-main.png"; asset.write_bytes(canonical_logo(self.logo.read_bytes()))
+        with self.assertRaises(ExplorerError): self.create(**self.brand)
+        self.assertEqual(asset.read_bytes(),canonical_logo(self.logo.read_bytes()))
+    def test_two_processes_serialize_duplicate_identity_check(self):
+        script = """
+import json, sys, time
+from pathlib import Path
+from unittest.mock import patch
+from blood_crypto_sdk.core import ExplorerError
+from blood_crypto_sdk.new_profile import create_candidate, _publish
+root, opts, mode, ready, release, started = sys.argv[1:]
+Path(started).touch()
+def hold(src, target):
+    if mode == 'hold':
+        Path(ready).touch()
+        deadline=time.monotonic()+8
+        while not Path(release).exists():
+            if time.monotonic()>=deadline: raise TimeoutError('test release')
+            time.sleep(.02)
+    _publish(src,target)
+try:
+    with patch('blood_crypto_sdk.new_profile._publish', side_effect=hold):
+        create_candidate(Path(root), **json.loads(opts))
+except ExplorerError as exc:
+    print(exc)
+    sys.exit(2)
+"""
+        tmp=Path(self.tmp.name); ready=tmp/"ready"; release=tmp/"release"
+        def launch(opts,mode,started):
+            return subprocess.Popen([sys.executable,"-c",script,str(self.root),json.dumps(opts),mode,str(ready),str(release),str(started)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        def wait_file(path):
+            deadline=time.monotonic()+5
+            while not path.exists() and time.monotonic()<deadline: time.sleep(.02)
+            self.assertTrue(path.exists(),str(path))
+        a=launch(self.options,"hold",tmp/"started-a"); b=None
+        try:
+            wait_file(ready)
+            b=launch({**self.options,"profile_id":"other-main","ticker":"OTH"},"other",tmp/"started-b")
+            wait_file(tmp/"started-b")
+            time.sleep(.2)
+            self.assertIsNone(b.poll())
+            self.assertFalse(list(self.root.glob("*.json")))
+            release.touch()
+            aout,aerr=a.communicate(timeout=12); bout,berr=b.communicate(timeout=12)
+            self.assertEqual(a.returncode,0,aout+aerr)
+            self.assertEqual(b.returncode,2,bout+berr)
+            self.assertIn("chain identity already exists",bout)
+            self.assertEqual([p.name for p in self.root.glob("*.json")],["example-main.json"])
+        finally:
+            release.touch()
+            for proc in (a,b):
+                if proc is not None:
+                    if proc.poll() is None: proc.kill()
+                    proc.communicate(timeout=5)
     def test_symbolic_brand_dir_rejected(self):
         outside=Path(self.tmp.name)/"outside"; outside.mkdir()
         (self.root/"brand").symlink_to(outside,target_is_directory=True)

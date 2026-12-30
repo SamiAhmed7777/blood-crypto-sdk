@@ -47,6 +47,16 @@ The command never overwrites an existing profile or logo, approves a coin,
 contacts a node, or enables wallet operations. It rejects duplicate chain
 identity and invalid manifests. Include chain source and compatibility tests
 in the PR as before.
+Use a local filesystem with exclusive hard links and OS file locking. The
+generator serializes concurrent generator calls in a single checkout; do
+not manually edit that registry while a generator holds its lock. Leave the
+ignored `.candidate.lock` in place (the OS releases its lock on process exit).
+If a process dies after publishing a logo but before its manifest, repeat the
+exact original input. The generator resumes only when an intact private
+staging record proves the same manifest, canonical logo bytes and hard-linked
+asset. Ambiguous or different assets are preserved and require maintainer
+inspection; do not delete an unverified asset merely to retry. This handles
+process interruption, not guaranteed recovery after filesystem/power failure.
 
 Run the offline contributor check before opening a PR:
 
@@ -54,6 +64,8 @@ Run the offline contributor check before opening a PR:
 
 It validates all candidate manifests and local branding without contacting a
 node, activating wallets, or approving coins. An invalid manifest exits 1.
+For branded candidates it prints the submitted PNG and canonical PNG SHA256
+separately; neither digest proves licensing or daemon compatibility.
 Run reference tests offline: python3 -m unittest discover -s tests -v
 Native Blood compiler and isolated daemon checks remain required.
 

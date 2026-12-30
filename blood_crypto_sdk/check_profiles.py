@@ -33,6 +33,8 @@ def main(argv=None):
         return 1
     for p in profiles:
         print(f"{p.id}: {p.status} ({p.ticker}, {p.evidence.network})")
+        if p.brand is not None:
+            print(f"  logo SHA256: {p.logo_sha256}; canonical PNG SHA256: {p.canonical_logo_sha256}")
     print(f"{len(profiles)} valid manifests; {len(approved)} approved; no wallet activation performed.")
     return 0
 

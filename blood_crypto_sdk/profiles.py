@@ -1,5 +1,6 @@
 """Offline, data-only candidate profile and brand-kit validation."""
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 import json, re
 from .branding import canonical_logo
@@ -24,6 +25,8 @@ class CoinProfile:
     decimals: int
     status: str
     brand: dict | None
+    logo_sha256: str | None = None
+    canonical_logo_sha256: str | None = None
 
 def load_profile(path, root):
     root = Path(root).resolve()
@@ -53,6 +56,7 @@ def load_profile(path, root):
     if type(data["decimals"]) is not int or not 0 <= data["decimals"] <= 18: fail("invalid decimals")
     if data["status"] not in ("candidate","approved"): fail("invalid review status")
     brand=data["brand"]
+    logo_sha256 = canonical_logo_sha256 = None
     if data["status"]=="approved" and brand is None: fail("approved profile requires brand kit")
     if brand is not None:
         exact(brand,["logo","primary","accent","rights"])
@@ -63,9 +67,12 @@ def load_profile(path, root):
         if not match(logo,r"brand/[a-z0-9-]+\.png") or logo != "brand/"+data["id"]+".png": fail("invalid local logo path")
         asset=(root/logo).resolve()
         if not asset.is_relative_to(root) or not asset.is_file() or asset.stat().st_size > 262144: fail("missing or oversized logo")
-        canonical_logo(asset.read_bytes())
+        raw_logo = asset.read_bytes()
+        canonical = canonical_logo(raw_logo)
+        logo_sha256 = sha256(raw_logo).hexdigest()
+        canonical_logo_sha256 = sha256(canonical).hexdigest()
         # Consumers must use canonical_logo output, not opaque input bytes.
-    return CoinProfile(data["id"],data["name"],data["ticker"],evidence,data["decimals"],data["status"],brand)
+    return CoinProfile(data["id"],data["name"],data["ticker"],evidence,data["decimals"],data["status"],brand,logo_sha256,canonical_logo_sha256)
 
 def approved_entries(profiles):
     seen=set(); ids=set(); result=[]
