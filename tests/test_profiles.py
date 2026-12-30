@@ -1,4 +1,5 @@
-import json, tempfile, unittest, struct
+import json, tempfile, unittest, struct, zlib
+from blood_crypto_sdk.branding import SIGNATURE, _chunk
 from pathlib import Path
 from blood_crypto_sdk.core import ExplorerError
 from blood_crypto_sdk.profiles import load_profile, approved_entries
@@ -13,8 +14,9 @@ class Profiles(unittest.TestCase):
         self.p.write_text(json.dumps(self.data)); return load_profile(self.p,self.root)
     def brand(self):
         (self.root/"brand").mkdir(exist_ok=True)
-        # Synthetic header for offline validation, not a renderable logo.
-        (self.root/"brand/test-main.png").write_bytes(b"\x89PNG\r\n\x1a\n"+b"\x00\x00\x00\x0dIHDR"+struct.pack(">II",32,32)+b"\x00"*9)
+        # Synthetic complete renderable RGB image.
+        png=SIGNATURE+_chunk(b"IHDR",struct.pack(">IIBBBBB",2,2,8,2,0,0,0))+_chunk(b"IDAT",zlib.compress(b"\x00"+b"\x12\x34\x56"*2+b"\x00"+b"\x12\x34\x56"*2))+_chunk(b"IEND",b"")
+        (self.root/"brand/test-main.png").write_bytes(png)
         self.data["brand"]={"logo":"brand/test-main.png","primary":"#123456","accent":"#abcdef","rights":"fixture only"}
     def test_candidate_never_approved(self): self.assertEqual(approved_entries([self.load()]),())
     def test_approved_requires_brand(self):

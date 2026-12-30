@@ -8,8 +8,12 @@ For a compatible UTXO daemon, a coin maintainer should submit a single PR:
    with a short brand rights statement and two hex theme colors in the
    profile's brand object: {"logo":"brand/<profile-id>.png","primary":"#123456",
    "accent":"#abcdef","rights":"permission statement or asset license"}.
-   PNG <=512x512 and <=256 KiB; full decode/re-encode and asset license review
-   are required before real UI support. No remote images, scripts or custom CSS.
+   PNG <=512x512 and <=256 KiB. Submit a plain 8-bit non-interlaced RGB or RGBA
+   PNG with no metadata/ancillary chunks. The reference checker fully validates
+   chunks, CRCs, bounded decompression and pixel filters, and can re-encode
+   the image from pixels. A real renderer must display only the re-encoded
+   bytes; asset license and native UI review remain required. No remote images,
+   scripts or custom CSS.
 3. Leave status as candidate. Maintainers review identity, branding rights,
    regression tests and daemon interoperability; only an approved review can
    mark a profile approved. Approval is catalog availability, never activation,
@@ -28,6 +32,12 @@ https://github.com/litecoin-project/litecoin/blob/master/src/chainparams.cpp
 Brand assets have not been submitted here and these are candidates only.
 No false official endorsement or reproduction of a coin logo is implied.
 
+Run the offline contributor check before opening a PR:
+
+    python3 -m blood_crypto_sdk.check_profiles profiles
+
+It validates all candidate manifests and local branding without contacting a
+node, activating wallets, or approving coins. An invalid manifest exits 1.
 Run reference tests offline: python3 -m unittest discover -s tests -v
 Native Blood compiler and isolated daemon checks remain required.
 
