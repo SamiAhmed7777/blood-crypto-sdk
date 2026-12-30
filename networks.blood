@@ -1,0 +1,80 @@
+namespace blood_crypto_sdk.networks
+
+/// Address metadata only. This is not a consensus or node identity check.
+pub struct AddressProfile {
+    ticker: str,
+    network: str,
+    p2pkh: u64,
+    p2sh: u64,
+    legacy_p2sh: Option<u64>,
+    wif: u64,
+    witness_hrp: str
+}
+
+pub fn bitcoin_main() -> AddressProfile {
+    AddressProfile {
+        ticker: "BTC", network: "main",
+        p2pkh: 0, p2sh: 5, legacy_p2sh: .None,
+        wif: 128, witness_hrp: "bc"
+    }
+}
+
+pub fn bitcoin_regtest() -> AddressProfile {
+    AddressProfile {
+        ticker: "BTC", network: "regtest",
+        p2pkh: 111, p2sh: 196, legacy_p2sh: .None,
+        wif: 239, witness_hrp: "bcrt"
+    }
+}
+
+pub fn litecoin_main() -> AddressProfile {
+    AddressProfile {
+        ticker: "LTC", network: "main",
+        p2pkh: 48, p2sh: 50, legacy_p2sh: .Some(5),
+        wif: 176, witness_hrp: "ltc"
+    }
+}
+
+pub fn litecoin_regtest() -> AddressProfile {
+    AddressProfile {
+        ticker: "LTC", network: "regtest",
+        p2pkh: 111, p2sh: 58, legacy_p2sh: .Some(196),
+        wif: 239, witness_hrp: "rltc"
+    }
+}
+
+test "main network Bitcoin address metadata" {
+    let p = bitcoin_main()
+    assert p.ticker == "BTC"
+    assert p.network == "main"
+    assert p.p2pkh == 0
+    assert p.p2sh == 5
+    assert p.wif == 128
+    assert p.witness_hrp == "bc"
+}
+
+test "main network Litecoin address metadata" {
+    let p = litecoin_main()
+    assert p.ticker == "LTC"
+    assert p.network == "main"
+    assert p.p2pkh == 48
+    assert p.p2sh == 50
+    assert p.wif == 176
+    assert p.witness_hrp == "ltc"
+    assert p.legacy_p2sh == .Some(5)
+}
+
+test "isolated regtest profiles" {
+    let b = bitcoin_regtest()
+    let l = litecoin_regtest()
+    assert b.network == "regtest"
+    assert l.network == "regtest"
+    assert b.witness_hrp == "bcrt"
+    assert l.witness_hrp == "rltc"
+    assert b.p2sh == 196
+    assert l.p2sh == 58
+    assert l.legacy_p2sh == .Some(196)
+    // Shared encodings must not be treated as proof of network identity.
+    assert b.p2pkh == l.p2pkh
+    assert b.wif == l.wif
+}

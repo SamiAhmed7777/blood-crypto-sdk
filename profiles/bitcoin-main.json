@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "bitcoin-main",
+  "name": "Bitcoin",
+  "ticker": "BTC",
+  "network": "main",
+  "protocol": "utxo-rpc",
+  "genesis": "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
+  "checkpoint": "",
+  "decimals": 8,
+  "status": "candidate",
+  "brand": null
+}

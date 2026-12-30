@@ -1,0 +1,15 @@
+test_approved_requires_brand (test_profiles.Profiles.test_approved_requires_brand) ... ok
+test_bad_genesis_rejected (test_profiles.Profiles.test_bad_genesis_rejected) ... ok
+test_brand_profile (test_profiles.Profiles.test_brand_profile) ... ok
+test_btc_ltc_candidates (test_profiles.Profiles.test_btc_ltc_candidates) ... ok
+test_candidate_never_approved (test_profiles.Profiles.test_candidate_never_approved) ... ok
+test_css_rejected (test_profiles.Profiles.test_css_rejected) ... ok
+test_duplicate_profile_rejected (test_profiles.Profiles.test_duplicate_profile_rejected) ... ok
+test_extra_field_rejected (test_profiles.Profiles.test_extra_field_rejected) ... ok
+test_no_rights_rejected (test_profiles.Profiles.test_no_rights_rejected) ... ok
+test_remote_asset_rejected (test_profiles.Profiles.test_remote_asset_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.007s
+
+OK

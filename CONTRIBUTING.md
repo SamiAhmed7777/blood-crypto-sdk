@@ -1,0 +1,32 @@
+# Add a cryptocurrency
+
+For a compatible UTXO daemon, a coin maintainer should submit a single PR:
+1. Copy an existing JSON profile in profiles/ and use a unique ID, official
+   name/ticker, RPC protocol/network, genesis hash, optional checkpoint and
+   decimal precision. Include authoritative chainparams source and test evidence.
+2. Add the coin's authorized PNG logo at profiles/brand/<profile-id>.png,
+   with a short brand rights statement and two hex theme colors in the
+   profile's brand object: {"logo":"brand/<profile-id>.png","primary":"#123456",
+   "accent":"#abcdef","rights":"permission statement or asset license"}.
+   PNG <=512x512 and <=256 KiB; full decode/re-encode and asset license review
+   are required before real UI support. No remote images, scripts or custom CSS.
+3. Leave status as candidate. Maintainers review identity, branding rights,
+   regression tests and daemon interoperability; only an approved review can
+   mark a profile approved. Approval is catalog availability, never activation,
+   endorsement, or permission to spend. No first-party support claims from
+   genesis matches alone; shared genesis might require a checkpoint.
+4. Users choose which reviewed coin(s) to activate. Single-coin mode locks
+   the catalog view to one selected coin with its submitted visuals; multi-coin
+   mode lets the user independently activate each desired coin.
+5. If the daemon speaks a different protocol or signing/transaction semantics
+   diverge, submit a tested adapter instead of claiming parameter-only
+   compatibility. No consensus changes to any coin.
+
+The SDK includes candidate BTC/LTC genesis metadata from official source:
+https://github.com/bitcoin/bitcoin/blob/master/src/kernel/chainparams.cpp
+https://github.com/litecoin-project/litecoin/blob/master/src/chainparams.cpp
+Brand assets have not been submitted here and these are candidates only.
+No false official endorsement or reproduction of a coin logo is implied.
+
+Run reference tests offline: python3 -m unittest discover -s tests -v
+Native Blood compiler and isolated daemon checks remain required.
