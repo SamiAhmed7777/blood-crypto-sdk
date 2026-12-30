@@ -1,0 +1,5 @@
+Package {
+    name: "blood_daemon"
+    entry: "blood_daemon.main"
+    caps: [.Stdio]
+}

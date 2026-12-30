@@ -1,0 +1,19 @@
+namespace blood_daemon.bitcoin
+
+pub const MAIN: str = "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
+
+/// Base units only. Fees and block validity are outside this diagnostic.
+pub fn base_subsidy(height: u64) -> u64 {
+    let halvings = height / 210000
+    if halvings >= 64 { return 0 }
+    5000000000u64 >> halvings
+}
+
+test "Bitcoin subsidy transitions" {
+    assert base_subsidy(209999) == 5000000000
+    assert base_subsidy(210000) == 2500000000
+    assert base_subsidy(419999) == 2500000000
+    assert base_subsidy(420000) == 1250000000
+    assert base_subsidy(6930000) == 0
+    assert base_subsidy(13440000) == 0
+}

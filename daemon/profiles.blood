@@ -1,0 +1,31 @@
+namespace blood_daemon
+
+/// Static, exhaustive registration. A wallet manifest cannot install a module.
+@derive(Copy, Eq)
+pub enum Profile { BitcoinMain, MazaMain, MazaRegtest }
+
+pub fn profile(name: str) -> Option<Profile> {
+    match name {
+        "bitcoin-main" => .Some(.BitcoinMain),
+        "mazacoin-main" => .Some(.MazaMain),
+        "mazacoin-regtest" => .Some(.MazaRegtest),
+        _ => .None
+    }
+}
+
+pub fn genesis(p: Profile) -> str {
+    match p {
+        .BitcoinMain => blood_daemon.bitcoin.MAIN,
+        .MazaMain => blood_daemon.mazacoin.MAIN,
+        .MazaRegtest => blood_daemon.mazacoin.REGTEST
+    }
+}
+
+pub fn subsidy(p: Profile, height: u64) -> Option<u64> {
+    if height > 2147483647 { return .None }
+    match p {
+        .BitcoinMain => .Some(blood_daemon.bitcoin.base_subsidy(height)),
+        .MazaMain => blood_daemon.mazacoin.base_subsidy(height, false),
+        .MazaRegtest => blood_daemon.mazacoin.base_subsidy(height, true)
+    }
+}
