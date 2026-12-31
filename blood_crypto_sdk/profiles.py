@@ -1,7 +1,9 @@
 """Offline, data-only candidate profile and brand-kit validation."""
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
-import json, re, struct
+import json, re
+from .branding import canonical_logo
 from .core import Evidence, ExplorerError, RegistryEntry, valid_evidence
 
 def fail(message):
@@ -23,19 +25,24 @@ class CoinProfile:
     decimals: int
     status: str
     brand: dict | None
+    logo_sha256: str | None = None
+    canonical_logo_sha256: str | None = None
 
 def load_profile(path, root):
     root = Path(root).resolve()
     p = Path(path).resolve()
-    if not p.is_relative_to(root) or p.stat().st_size > 32768:
-        fail("profile outside registry or too large")
+    if not p.is_relative_to(root) or not p.is_file() or p.stat().st_size > 32768:
+        fail("profile missing, outside registry or too large")
     def unique(pairs):
         result={}
         for k,v in pairs:
             if k in result: fail("duplicate JSON key")
             result[k]=v
         return result
-    data = json.loads(p.read_text(), object_pairs_hook=unique)
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ExplorerError(400, "invalid profile JSON") from exc
     fields = ["schema","id","name","ticker","network","protocol","genesis",
               "checkpoint","decimals","status","brand"]
     if isinstance(data,dict) and data.get("protocol")=="evm-rpc": fields.append("chain_id")
@@ -49,6 +56,7 @@ def load_profile(path, root):
     if type(data["decimals"]) is not int or not 0 <= data["decimals"] <= 18: fail("invalid decimals")
     if data["status"] not in ("candidate","approved"): fail("invalid review status")
     brand=data["brand"]
+    logo_sha256 = canonical_logo_sha256 = None
     if data["status"]=="approved" and brand is None: fail("approved profile requires brand kit")
     if brand is not None:
         exact(brand,["logo","primary","accent","rights"])
@@ -59,12 +67,12 @@ def load_profile(path, root):
         if not match(logo,r"brand/[a-z0-9-]+\.png") or logo != "brand/"+data["id"]+".png": fail("invalid local logo path")
         asset=(root/logo).resolve()
         if not asset.is_relative_to(root) or not asset.is_file() or asset.stat().st_size > 262144: fail("missing or oversized logo")
-        raw=asset.read_bytes()
-        if len(raw)<33 or raw[:8]!=b"\x89PNG\r\n\x1a\n" or raw[12:16]!=b"IHDR": fail("invalid PNG header")
-        w,h=struct.unpack(">II",raw[16:24])
-        if not 1<=w<=512 or not 1<=h<=512: fail("invalid logo size")
-        # Native renderer must also fully decode/re-encode and validate PNG.
-    return CoinProfile(data["id"],data["name"],data["ticker"],evidence,data["decimals"],data["status"],brand)
+        raw_logo = asset.read_bytes()
+        canonical = canonical_logo(raw_logo)
+        logo_sha256 = sha256(raw_logo).hexdigest()
+        canonical_logo_sha256 = sha256(canonical).hexdigest()
+        # Consumers must use canonical_logo output, not opaque input bytes.
+    return CoinProfile(data["id"],data["name"],data["ticker"],evidence,data["decimals"],data["status"],brand,logo_sha256,canonical_logo_sha256)
 
 def approved_entries(profiles):
     seen=set(); ids=set(); result=[]
