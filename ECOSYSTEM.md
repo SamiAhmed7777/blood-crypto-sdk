@@ -27,6 +27,8 @@ Audit baseline: official Blood v0.0.27, compiler b574eb11. See [first-party pack
 - [blood-hdwallet](https://github.com/SamiAhmed7777/blood-hdwallet): validated BIP32 paths.
 - [blood-evm](https://github.com/SamiAhmed7777/blood-evm/tree/61a1408ef4e4d30bef4b6a529e475d6cf058becb): native uint256, ERC-20 and block-hash-anchored read-only RPC codecs (10 VM tests).
 - [blood-electrum](https://github.com/SamiAhmed7777/blood-electrum/tree/6408e4305147cb339c3913d1df5af823337dcbcd): read-only script-hash requests, balance/history/unspent decoding and candidate genesis matching (9 VM tests).
+- [blood-stratum](https://github.com/SamiAhmed7777/blood-stratum/tree/7836f35021f832997acc09d2cf23a01b501a7918): native Stratum V1 frame, subscription, authorization, work notification and share-shape codecs; bounded job tracking and explicit canonical proof-hash/target comparison (8 VM tests).
+- [blood-atomic-swap](https://github.com/SamiAhmed7777/blood-atomic-swap/tree/58acc0d0fb94ff682c03c4aac22849b2d98a89d7): timestamp HTLC/refund policy and SHA256 commitment validation (5 VM tests); one independent exact-byte consumer test using existing blood_script at pinned revision (33 combined tests, including 27 existing upstream tests).
 
 These libraries have genuine Blood compiler check/lint and VM tests but are not yet complete products. Each README states exactly what is implemented.
 
@@ -34,9 +36,9 @@ These libraries have genuine Blood compiler check/lint and VM tests but are not 
 
 - Universal daemon: extend existing [blood_daemon](https://github.com/SamiAhmed7777/blood_daemon) and [blood_node](https://github.com/SamiAhmed7777/blood_node) instead of duplicating them. Independent, coin-specific validation modules and reference chain conformance, MAZA before TRI. Do not infer consensus from metadata.
 - Electrum: extend published codec with negotiated transport, subscription processing, SPV verification and chain-specific index integration; server implementation remains pending.
-- Stratum: protocol framing, mining job and share validation against fixtures; test without live mining.
+- Stratum: extend published library with transport, share reconstruction, algorithm-specific proof-of-work validation and offline pool conformance fixtures; no live mining required.
 - Hardware wallet: supported device protocol, explicit confirmation, no private-key exports.
-- Atomic swap: compatible chains only, offline fixtures for refund/reorg safety, no real funds.
+- Atomic swap: extend published library with isolated script execution, transaction/refund lifecycle and reorg recovery; independently establish coin compatibility, no real funds.
 - MySQL client: protocol and authentication compatibility audit; reuse upstream transport.
 - Existing SDK, explorer, wallet, EVM: native ports, verified daemon loopback, frontends and integration tests.
 - Reuse existing [blood_base58](https://github.com/SamiAhmed7777/blood_base58), [blood_bech32](https://github.com/SamiAhmed7777/blood_bech32), [blood_mnemonic](https://github.com/SamiAhmed7777/blood_mnemonic), and [blood_psbt](https://github.com/SamiAhmed7777/blood_psbt), rather than duplicating encodings, mnemonics or PSBT.
